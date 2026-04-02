@@ -12,6 +12,7 @@ add helpers/converters as necessary.)
 """
 
 import html
+import re
 
 from .date_helper import format_date1
 
@@ -44,18 +45,18 @@ def topic_page_links_html(
     stream_name,
     topic_name,
 ):
-    stream_url = archive_stream_url(site_url, html_root, sanitized_stream_name)
-    topic_url = archive_topic_url(
-        site_url, html_root, sanitized_stream_name, sanitized_topic_name
-    )
+    # Use relative links for the archive so the generated site is portable
+    # and can be served on any host/port. From a topic page located at
+    # `stream/<sanitized>/topic/<topic>.html`, the stream index is at
+    # `../index.html` and the topic page itself is `<topic>.html`.
+    stream_url = "../index.html"
+    topic_url = f"{sanitized_topic_name}.html"
 
     return f"""\
 <h2>Stream: <a href="{html.escape(stream_url)}">{html.escape(stream_name)}</a></h2>
 <h3>Topic: <a href="{html.escape(topic_url)}">{html.escape(topic_name)}</a></h3>
 
 <hr>
-
-<base href="{html.escape(zulip_url)}">
 """
 
 
@@ -83,13 +84,30 @@ def format_message_html(
     user_name = msg["sender_full_name"]
     date = format_date1(msg["timestamp"])
     msg_content_html = msg["content"]
-    anchor_url = archive_message_url(
-        site_url,
-        html_root,
-        sanitize_stream(stream_name, stream_id),
-        sanitize(topic_name),
-        msg_id,
-    )
+
+    # Rewrite absolute Zulip user_uploads paths to local relative paths so
+    # downloaded images are referenced from the generated topic pages.
+    # Topic pages live at `.../stream/<sanitized_stream>/topic/<topic>.html`,
+    # while we copy uploads to `.../stream/<sanitized_stream>/user_uploads/...`,
+    # so a relative reference from the topic page to the image is
+    # `../user_uploads/<rest-of-path>`.
+    def _rewrite_user_uploads(html_content):
+        if not html_content:
+            return html_content
+        # Replace occurrences of either absolute Zulip URLs or absolute
+        # paths like `/user_uploads/...` with a site-local archive URL so the
+        # copied files under `stream/<sanitized_stream>/user_uploads/...` are
+        # referenced from topic pages. This uses `site_url` and `html_root`
+        # to construct the correct archive path.
+        sanitized_stream = sanitize_stream(stream_name, stream_id)
+        site_base = site_url.rstrip("/") + "/" + html_root.strip("/")
+        replacement_prefix = f"{site_base}/stream/{sanitized_stream}/user_uploads/"
+        pattern = r"(?:https?://[^/]+)?/user_uploads/([\w\-./%+]+)"
+        return re.sub(pattern, r"../user_uploads/\1", html_content)
+
+    msg_content_html = _rewrite_user_uploads(msg_content_html)
+    # On the topic page we can link to the message anchor locally
+    anchor_url = f"#{msg_id}"
     anchor_html = '<a name="{0}"></a>'.format(html.escape(msg_id))
     out_html = f"""
 {anchor_html}
