@@ -93,6 +93,17 @@ def build_website(
             page_footer_html,
         )
 
+        # Copy any downloaded user_uploads for this stream into the site output
+        # once per stream to avoid redundant copying per topic.
+        try:
+            sanitized_stream_name = sanitize_stream(stream_name, stream_data["id"])
+            src = json_root / Path(sanitized_stream_name) / Path("user_uploads")
+            dest = md_root / Path("stream") / Path(sanitized_stream_name) / Path("user_uploads")
+            if src.exists():
+                copytree(str(src), str(dest), dirs_exist_ok=True)
+        except Exception:
+            print(f"warning: failed to copy user_uploads for stream {stream_name}")
+
         for topic_name in topic_data:
             write_topic_messages(
                 json_root,
@@ -175,7 +186,8 @@ def write_stream_topics(
     sanitized_stream_name = sanitize_stream(stream_name, stream["id"])
     outfile = open_stream_topics_page(md_root, sanitized_stream_name)
 
-    stream_url = archive_stream_url(site_url, html_root, sanitized_stream_name)
+    # Use a relative stream URL so the generated site is portable.
+    stream_url = f"stream/{sanitized_stream_name}/index.html"
 
     topic_data = stream["topic_data"]
 
@@ -249,9 +261,11 @@ def write_topic_messages(
         )
     )
     outfile.write(topic_links)
+    
     outfile.write(
         f'\n<head><link href="{html.escape(site_url)}/style.css" rel="stylesheet"></head>\n'
     )
+
 
     for msg in messages:
         msg_html = format_message_html(
@@ -274,3 +288,7 @@ def write_topic_messages(
 
 def write_css(md_root):
     copyfile("style.css", md_root / "style.css")
+    copyfile("search.js", md_root / "search.js")
+    import subprocess
+    subprocess.run(["node", "build_search_index.js"], check=True)
+    #copyfile("search_index.json", md_root / "search_index.json") # already in the right folder

@@ -30,7 +30,7 @@ definitely need to set your own value for prod.
 """
 
 if DEBUG:
-    site_url = "http://127.0.0.1:4000"
+    site_url = "http://127.0.0.1:4001"
 else:
     site_url = os.getenv("SITE_URL")
     if not site_url:
@@ -42,7 +42,7 @@ message in the actual Zulip instance.
 """
 
 if DEBUG:
-    zulip_icon_url = "http://127.0.0.1:4000/assets/img/zulip.svg"
+    zulip_icon_url = "http://127.0.0.1:4001/assets/img/zulip.svg"
 else:
     # Set this according to how you serve your prod assets.
     zulip_icon_url = os.getenv("ZULIP_ICON_URL", None)
@@ -72,7 +72,7 @@ your repo.  Here we assume a sibling directory named zulip_json, but
 you may prefer another directory structure.
 """
 
-json_directory = Path(os.getenv("JSON_DIRECTORY", "../zulip_json"))
+json_directory = Path(os.getenv("JSON_DIRECTORY", "archive/zulip_json"))
 
 """
 We write HTML to here.
@@ -97,9 +97,20 @@ else:
 This is where you modify the <head> section of every page.
 """
 page_head_html = (
-    '<html>\n<head><meta charset="utf-8"><title>Zulip Chat Archive</title></head>\n'
-)
+    '''<html>\n<head><meta charset="utf-8"><title>Zulip Chat Archive</title></head>\n
+    <!-- Embedded search UI (inlined to allow links to open in top window) -->
+<link rel="stylesheet" href="/style.css">
+<div id="searchbar" style="margin:16px 0;">
+    <input id="q" placeholder="Search archive..." aria-label="Search" style="width:100%;padding:8px;margin-bottom:8px;">
+    <div id="results"></div>
+</div>
 
+<!-- FlexSearch bundle from unpkg -->
+<script src="https://unpkg.com/flexsearch@0.7.31/dist/flexsearch.bundle.js"></script>
+<script src="/search.js"></script>
+    
+    '''
+)
 """
 This is where you modify the <footer> section of every page.
 """
