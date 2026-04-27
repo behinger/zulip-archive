@@ -59,10 +59,14 @@ def build_website(
     repo_root,
     page_head_html,
     page_footer_html,
+    excluded_streams=None,
 ):
     stream_info = read_zulip_stream_info(json_root)
 
     streams = stream_info["streams"]
+    if excluded_streams:
+        excluded_set = set(excluded_streams)
+        streams = {k: v for k, v in streams.items() if k not in excluded_set}
     date_footer_html = last_updated_footer_html(stream_info)
     write_main_page(
         md_root,
