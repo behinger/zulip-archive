@@ -39,6 +39,8 @@ if sys.version_info < (3, 6):
 import argparse
 import configparser
 import os
+import unicodedata
+import yaml
 import zulip
 
 from lib.common import stream_validator, exit_immediately
@@ -216,6 +218,43 @@ def run():
         )
         if not results.no_sitemap:
             build_sitemap(settings.site_url, md_root.as_posix(), md_root.as_posix())
+
+        # Build per-person archives from foreach.yaml
+        try:
+            with open("foreach.yaml") as f:
+                foreach_streams = yaml.safe_load(f) or []
+        except FileNotFoundError:
+            foreach_streams = []
+
+        for stream_name in foreach_streams:
+            excluded = [s for s in foreach_streams if s != stream_name]
+            person_name = stream_name.strip().split(" - ")[-1].strip()
+            ascii_name = (
+                unicodedata.normalize("NFKD", person_name)
+                .encode("ascii", "ignore")
+                .decode("ascii")
+                .lower()
+            )
+            person_md_root = md_root.parent / (md_root.name + "-" + ascii_name)
+            person_html_root = settings.html_root + "-" + ascii_name
+            person_md_root.mkdir(parents=True, exist_ok=True)
+
+            print(f"\nBuilding archive for {person_name} -> {person_md_root}")
+            build_website(
+                json_root,
+                person_md_root,
+                settings.site_url,
+                person_html_root,
+                settings.title,
+                zulip_url,
+                settings.zulip_icon_url,
+                repo_root,
+                settings.page_head_html,
+                settings.page_footer_html,
+                excluded_streams=excluded,
+            )
+            if not results.no_sitemap:
+                build_sitemap(settings.site_url, person_md_root.as_posix(), person_md_root.as_posix())
 
 
 if __name__ == "__main__":
